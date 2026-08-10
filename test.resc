@@ -1,14 +1,14 @@
-# Verification of the STM32G0DMA channel-enable register fix.
+# Verification of the STM32G0DMA memory-to-peripheral transfer fix.
 #
-# STM32G0DMA_ChannelEnableFixed.cs carries the upstream model with only the
-# channel-enable register fix applied: the EN bit reads back its real value and
-# enabling a peripheral-driven channel no longer fires a spurious transfer. This
-# script compiles it at runtime and loads a platform that instantiates it, so the
-# accompanying test.robot now passes (green CI).
+# STM32G0DMA_Fixed.cs carries the upstream model with both fixes applied
+# (channel-enable register + memory-to-peripheral transfers). This script
+# compiles it at runtime and loads a platform that instantiates it, so the
+# accompanying test.robot (channel-enable read-back AND multi-unit transfer)
+# passes (green CI).
 
 using sysbus
 
-include $ORIGIN/STM32G0DMA_ChannelEnableFixed.cs
+include $ORIGIN/STM32G0DMA_Fixed.cs
 
 mach create "stm32g0"
 machine LoadPlatformDescription $ORIGIN/stm32g0_dma.repl

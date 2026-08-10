@@ -4,22 +4,18 @@
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
-// This is the upstream STM32G0DMA model with ONLY the channel-enable register
-// fix applied (the first of the two fixes from the internal commit
-//   "stm32g0: bugfix DMA memory-to-peripheral transfers and fix channel enable register").
-// The class is renamed to STM32G0DMA_ChannelEnableFixed so it can be loaded at
+// This is the upstream STM32G0DMA model with the fix from
+//   "stm32g0: bugfix DMA memory-to-peripheral transfers and fix channel enable register"
+// applied, and the class renamed to STM32G0DMA_Fixed so it can be loaded at
 // runtime to override the built-in Antmicro.Renode.Peripherals.DMA.STM32G0DMA.
 //
-// Applied here (channel-enable register fix):
-//   * the channel-enable (EN) bit is no longer forced to read back as 0
-//     (the valueProviderCallback: _ => false is removed), and
-//   * enabling a peripheral-driven channel no longer immediately fires a single
-//     mis-sized block; the transfer is instead driven by peripheral requests.
-//
-// Deliberately NOT applied here (so the memory-to-peripheral transfer bug is
-// still reproducible): DoTransfer still treats CNDTR as a byte count and marks
-// the channel complete after a single mis-sized transfer. That second fix is
-// demonstrated separately by STM32G0DMA_Fixed.
+// The two fixes are:
+//   * the channel-enable (EN) bit is no longer forced to read back as 0, and
+//     enabling a peripheral channel no longer blasts a single mis-sized block,
+//   * memory-to-peripheral transfers copy one data unit per request using the
+//     correct byte size (Math.Max of the memory/peripheral unit sizes) and
+//     advance the running memory/peripheral addresses, mirroring the
+//     peripheral-to-memory path.
 //
 using System;
 using System.Collections.Generic;
@@ -32,9 +28,9 @@ using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals.DMA
 {
-    public class STM32G0DMA_ChannelEnableFixed : IDoubleWordPeripheral, IKnownSize, IGPIOReceiver, INumberedGPIOOutput, IDMA
+    public class STM32G0DMA_Fixed : IDoubleWordPeripheral, IKnownSize, IGPIOReceiver, INumberedGPIOOutput, IDMA
     {
-        public STM32G0DMA_ChannelEnableFixed(IMachine machine, int numberOfChannels)
+        public STM32G0DMA_Fixed(IMachine machine, int numberOfChannels)
         {
             this.machine = machine;
             engine = new DmaEngine(machine.GetSystemBus(this));
@@ -235,7 +231,7 @@ namespace Antmicro.Renode.Peripherals.DMA
 
         private class Channel
         {
-            public Channel(STM32G0DMA_ChannelEnableFixed parent, int number)
+            public Channel(STM32G0DMA_Fixed parent, int number)
             {
                 this.parent = parent;
                 channelNumber = number;
@@ -366,37 +362,40 @@ namespace Antmicro.Renode.Peripherals.DMA
                 // This value is still valid in memory-to-memory mode, "peripheral" means
                 // "the address specified by the peripheralAddress field" and not necessarily
                 // a peripheral.
+
+                uint toCopy = 0;
+                // In memory-to-memory mode do the whole block, otherwise copy only one data unit
+                if(memoryToMemory.Value)
+                {
+                    toCopy = (uint)dataCount.Value;
+                    dataCount.Value = 0;
+                }
+                else
+                {
+                    toCopy = Math.Max((uint)SizeToType(memoryTransferType.Value),
+                        (uint)SizeToType(peripheralTransferType.Value));
+                    dataCount.Value -= 1;
+                }
+
                 if(transferDirection.Value == TransferDirection.PeripheralToMemory)
                 {
-                    var toCopy = (uint)dataCount.Value;
-                    // In peripheral-to-memory mode, only copy one data unit. Otherwise, do the whole block.
-                    if(!memoryToMemory.Value)
-                    {
-                        toCopy = Math.Max((uint)SizeToType(memoryTransferType.Value),
-                            (uint)SizeToType(peripheralTransferType.Value));
-                        dataCount.Value -= 1;
-                    }
-                    else
-                    {
-                        dataCount.Value = 0;
-                    }
                     var response = IssueCopy(currentPeripheralAddress, currentMemoryAddress, toCopy,
                         peripheralIncrementMode.Value, memoryIncrementMode.Value, peripheralTransferType.Value,
                         memoryTransferType.Value);
                     currentPeripheralAddress = response.ReadAddress.Value;
                     currentMemoryAddress = response.WriteAddress.Value;
-                    HalfTransfer = dataCount.Value <= originalDataCount / 2;
-                    TransferComplete = dataCount.Value == 0;
                 }
-                else // 1-bit field, so we handle both possible values
+                else
                 {
-                    IssueCopy(memoryAddress.Value, peripheralAddress.Value, (uint)dataCount.Value,
-                        memoryIncrementMode.Value, peripheralIncrementMode.Value, memoryTransferType.Value,
-                        peripheralTransferType.Value);
-                    dataCount.Value = 0;
-                    HalfTransfer = true;
-                    TransferComplete = true;
+                    var response = IssueCopy(currentMemoryAddress, currentPeripheralAddress, toCopy,
+                        memoryIncrementMode.Value, peripheralIncrementMode.Value,
+                        memoryTransferType.Value, peripheralTransferType.Value);
+
+                    currentMemoryAddress = response.ReadAddress.Value;
+                    currentPeripheralAddress = response.WriteAddress.Value;
                 }
+                HalfTransfer = dataCount.Value <= originalDataCount / 2;
+                TransferComplete = dataCount.Value == 0;
 
                 // Loop around if circular mode is enabled
                 if(circularMode.Value && !memoryToMemory.Value && dataCount.Value == 0)
@@ -458,7 +457,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             private readonly IEnumRegisterField<TransferSize> peripheralTransferType;
 
             private readonly DoubleWordRegisterCollection registers;
-            private readonly STM32G0DMA_ChannelEnableFixed parent;
+            private readonly STM32G0DMA_Fixed parent;
             private readonly int channelNumber;
 
             private enum TransferSize

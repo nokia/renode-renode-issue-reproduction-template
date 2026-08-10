@@ -1,20 +1,11 @@
-# This is a sample RESC script.
-# Please change this file and test.robot to include all necessary steps to reproduce your issue.
-# Make this repository as self contained as possible.
+# Reproduction of the STM32G0DMA channel-enable register read-back bug.
 #
-
-$name?="TestMachine"
-$repl?=@https://zephyr-dashboard.renode.io/zephyr_sim/076b625f21444c8ee7ada24bafa5fec55d67e6ab/44771a7b17efb5e2ebc5ace0ab959f913e3980f8/nucleo_h533re/hello_world/hello_world.repl
-$bin?=@https://zephyr-dashboard.renode.io/zephyr/076b625f21444c8ee7ada24bafa5fec55d67e6ab/nucleo_h533re/hello_world/hello_world.elf
+# The built-in STM32G0DMA model forces the channel-enable (EN) bit to always
+# read back as 0 (valueProviderCallback: _ => false), so software cannot observe
+# that a channel is enabled. This script loads a minimal STM32G0 platform using
+# the stock model, so the accompanying test.robot demonstrates the failure (red CI).
 
 using sysbus
-mach create $name
-machine LoadPlatformDescription $repl 
 
-showAnalyzer usart2
-
-macro reset
-"""
-    sysbus LoadELF $bin
-"""
-runMacro $reset
+mach create "stm32g0"
+machine LoadPlatformDescription $ORIGIN/stm32g0_dma.repl

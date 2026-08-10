@@ -1,11 +1,14 @@
-# Reproduction of the STM32G0DMA channel-enable register read-back bug.
+# Verification of the STM32G0DMA channel-enable register fix.
 #
-# The built-in STM32G0DMA model forces the channel-enable (EN) bit to always
-# read back as 0 (valueProviderCallback: _ => false), so software cannot observe
-# that a channel is enabled. This script loads a minimal STM32G0 platform using
-# the stock model, so the accompanying test.robot demonstrates the failure (red CI).
+# STM32G0DMA_ChannelEnableFixed.cs carries the upstream model with only the
+# channel-enable register fix applied: the EN bit reads back its real value and
+# enabling a peripheral-driven channel no longer fires a spurious transfer. This
+# script compiles it at runtime and loads a platform that instantiates it, so the
+# accompanying test.robot now passes (green CI).
 
 using sysbus
+
+include $ORIGIN/STM32G0DMA_ChannelEnableFixed.cs
 
 mach create "stm32g0"
 machine LoadPlatformDescription $ORIGIN/stm32g0_dma.repl

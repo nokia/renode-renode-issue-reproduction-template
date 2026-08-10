@@ -20,5 +20,5 @@ sram: Memory.MappedMemory @ sysbus 0x20000000
 periph: Memory.MappedMemory @ sysbus 0x20010000
     size: 0x00001000
 
-dma: DMA.STM32G0DMA @ sysbus 0x40020000
+dma: DMA.STM32G0DMA_ChannelEnableFixed @ sysbus 0x40020000
     numberOfChannels: 7

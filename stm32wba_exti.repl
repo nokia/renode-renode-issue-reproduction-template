@@ -17,8 +17,9 @@ sram: Memory.MappedMemory @ sysbus 0x20000000
 
 // STM32WBA_EXTI is the only EXTI model constructed with separateConfigs, i.e.
 // with distinct rising and falling pending registers (RPR1 and FPR1). That is
-// the configuration in which the edge-routing bug is observable.
-exti: IRQControllers.STM32WBA_EXTI @ sysbus 0x46022000
+// the configuration in which the edge-routing bug is observable, so the model
+// compiled by test.resc is used here in place of the built-in one.
+exti: IRQControllers.STM32WBA_EXTI_Fixed @ sysbus 0x46022000
     numberOfOutputLines: 16
     [0-15] -> nvic@[11-26]
 

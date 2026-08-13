@@ -1,14 +1,16 @@
-# Reproduction of the STM32 EXTI signal edge routing bug.
+# Verification of the STM32 EXTI signal edge routing fix.
 #
-# The platform below instantiates the built-in IRQControllers.STM32WBA_EXTI,
-# which keeps separate rising and falling pending registers. The edge direction
-# never reaches the code selecting between them: STM32WBA_EXTI passes a literal
-# true to STM32_EXTICore.UpdatePendingValue, which then derives the direction
-# from that argument as `value != true`. Every edge is therefore reported in
-# EXTI_FPR1 and EXTI_RPR1 is never set, so the rising-edge cases in the
-# accompanying test.robot fail (red CI).
+# STM32WBA_EXTI_Fixed.cs carries the upstream STM32WBA_EXTI model and its
+# STM32_EXTICore helper with the edge routing corrected in two places: the
+# model passes the level the line settled at instead of a literal true, and the
+# core selects the pending register from that level while always setting the
+# pending flag. This script compiles it at runtime and loads a platform that
+# instantiates it, so all four test.robot cases - both rising-edge assertions
+# and both falling-edge guards - pass (green CI).
 
 using sysbus
+
+include $ORIGIN/STM32WBA_EXTI_Fixed.cs
 
 mach create "stm32wba"
 machine LoadPlatformDescription $ORIGIN/stm32wba_exti.repl

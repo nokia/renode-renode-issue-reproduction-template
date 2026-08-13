@@ -1,0 +1,28 @@
+// Minimal STM32WBA platform used to exercise the STM32_EXTICore signal-edge
+// routing path. Only a CPU, some RAM, the EXTI controller and a single GPIO
+// port are wired in, which keeps the reproduction robust across Renode
+// versions.
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xF0
+    systickFrequency: 16000000
+    IRQ -> cpu@0
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0+"
+    nvic: nvic
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x00010000
+
+// STM32WBA_EXTI is the only EXTI model constructed with separateConfigs, i.e.
+// with distinct rising and falling pending registers (RPR1 and FPR1). That is
+// the configuration in which the edge-routing bug is observable.
+exti: IRQControllers.STM32WBA_EXTI @ sysbus 0x46022000
+    numberOfOutputLines: 16
+    [0-15] -> nvic@[11-26]
+
+// Pins 0-15 of this port feed EXTI lines 0-15, so driving a pin from the test
+// makes the EXTI observe a signal edge on the matching line.
+gpioPortA: GPIOPort.STM32_GPIOPort @ sysbus <0x42020000, +0x400>
+    [0-15] -> exti#0@[0-15]

@@ -1,20 +1,18 @@
-# This is a sample RESC script.
-# Please change this file and test.robot to include all necessary steps to reproduce your issue.
-# Make this repository as self contained as possible.
+# Reproduction of the STM32G0 ADC channel sequencer bug.
 #
-
-$name?="TestMachine"
-$repl?=@https://zephyr-dashboard.renode.io/zephyr_sim/076b625f21444c8ee7ada24bafa5fec55d67e6ab/44771a7b17efb5e2ebc5ace0ab959f913e3980f8/nucleo_h533re/hello_world/hello_world.repl
-$bin?=@https://zephyr-dashboard.renode.io/zephyr/076b625f21444c8ee7ada24bafa5fec55d67e6ab/nucleo_h533re/hello_world/hello_world.elf
+# The platform below instantiates the built-in Analog.STM32G0_ADC. Its CHSELR
+# register is always built as one enable flag per channel, and CFGR1.CHSELRMOD
+# only stores the value software writes to it. Selecting the fully configurable
+# channel sequencer therefore has no effect: the sequence software programs is
+# read back as a channel bitmask, and the ADC converts the channels whose bits
+# happen to be set instead of walking the sequence, so the cases in the
+# accompanying test.robot fail (red CI).
 
 using sysbus
-mach create $name
-machine LoadPlatformDescription $repl 
 
-showAnalyzer usart2
+mach create "stm32g0"
+machine LoadPlatformDescription $ORIGIN/stm32g0_adc.repl
 
-macro reset
-"""
-    sysbus LoadELF $bin
-"""
-runMacro $reset
+# The tests drive the ADC over the system bus, so no firmware is loaded and the
+# CPU is kept halted while the emulation runs.
+cpu IsHalted true

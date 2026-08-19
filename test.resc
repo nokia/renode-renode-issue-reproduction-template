@@ -1,14 +1,16 @@
-# Reproduction of the STM32G0 ADC channel sequencer bug.
+# Verification of the STM32G0 ADC channel sequencer fix.
 #
-# The platform below instantiates the built-in Analog.STM32G0_ADC. Its CHSELR
-# register is always built as one enable flag per channel, and CFGR1.CHSELRMOD
-# only stores the value software writes to it. Selecting the fully configurable
-# channel sequencer therefore has no effect: the sequence software programs is
-# read back as a channel bitmask, and the ADC converts the channels whose bits
-# happen to be set instead of walking the sequence, so the cases in the
-# accompanying test.robot fail (red CI).
+# STM32G0_ADC_Fixed.cs carries the upstream STM32G0_ADC model and its
+# STM32_ADC_Common base class with the channel sequencer implemented: CFGR1.CHSELRMOD
+# now selects between the two variants of CHSELR, the channel bitmask and the eight
+# 4-bit sequence entries, and the sampling path walks those entries from the first
+# one up to the entry holding the 0xF end marker. This script compiles the model at
+# runtime and loads a platform that instantiates it, so the accompanying test.robot
+# passes (green CI).
 
 using sysbus
+
+include $ORIGIN/STM32G0_ADC_Fixed.cs
 
 mach create "stm32g0"
 machine LoadPlatformDescription $ORIGIN/stm32g0_adc.repl

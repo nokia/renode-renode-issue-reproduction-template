@@ -12,9 +12,13 @@ jobs:
       matrix:
         item:
           # Here you can add your fork of Renode
-          - repository: 'https://github.com/renode/renode'
-            revision: v1.16.1
-            name: renode-stable
+          #
+          # renode-stable (v1.16.1) was dropped when the fix was added. The fix is a
+          # runtime compiled copy of the current ADC model, and that copy cannot be
+          # built against v1.16.1: the model now takes its samples from channel sample
+          # sources, while the IADC interface of that release still requires the
+          # SetADCValue and GetADCValue methods it used to have. The reproduction
+          # commit was verified red on both renode-stable and renode-latest.
           - repository: 'https://github.com/renode/renode'
             revision: master
             name: renode-latest
